@@ -1,0 +1,16 @@
+{
+  "name": "照這樣拍",
+  "short_name": "照這樣拍",
+  "description": "請別人幫忙拍照時使用的相機",
+  "lang": "zh-Hant",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffcf1a",
+  "theme_color": "#ffcf1a",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob: mediastream:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#ffcf1a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>照這樣拍</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+:root{color-scheme:light;--body:#ffcf1a;--ink:#1d1a12;--red:#d92b1c;--go:#0b8f4d;--white:#fffdf5}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--body);color:var(--ink);font:17px/1.55 "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-x:clip}
+h1{font-size:clamp(40px,12vw,52px);line-height:1.05;font-weight:900;margin:0 0 12px}
+h2{font-size:28px;line-height:1.2;font-weight:900;margin:0}
+p{margin:0 0 12px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:48px;border-radius:8px;border:2px solid var(--ink);background:transparent;padding:8px 18px;font-weight:700;touch-action:manipulation}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #0a56c2;outline-offset:2px}
+#start{max-width:1000px;margin:auto;padding:20px;min-height:100dvh;display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:center}
+#start svg{width:100%;max-height:52vh;display:block}
+#start ol{padding-left:1.3em;margin:0 0 20px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+#start .btns{margin-bottom:14px}
+.small{font-size:14px}
+#err{background:var(--white);padding:12px 14px;border-radius:8px}
+#cam{height:100dvh;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+#stage{position:relative;overflow:hidden;background:#111;aspect-ratio:3/4;width:min(100%,calc((100dvh - 196px)*.75));flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage>video,#stage>canvas,#stage>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#ghost{opacity:.45;transition:opacity .2s}
+#stage.ok #ghost{opacity:.12}
+#edge{position:absolute;inset:0;border:10px solid transparent;pointer-events:none}
+#stage.ok #edge{border-color:#19d879}
+.person{position:absolute;transform:translate(-50%,-100%);pointer-events:none}
+.person svg{display:block;height:100%;width:100%;overflow:visible}
+#hint{position:absolute;left:0;right:0;top:0;padding:12px 16px;background:var(--ink);color:#fff;font-size:clamp(24px,7vw,34px);line-height:1.2;font-weight:900;text-align:center;pointer-events:none}
+#stage.ok #hint{background:var(--go)}
+#arrow{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px;pointer-events:none;filter:drop-shadow(0 0 5px #000)}
+#num{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:170px;font-weight:900;text-shadow:0 0 18px #000;pointer-events:none}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#panel{flex:1;width:100%;max-width:620px;padding:12px 16px;display:grid;align-content:center;gap:10px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.line p{margin:0}
+.line label{display:flex;align-items:center;gap:8px;flex:1;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+select{width:100%;min-height:44px;border:2px solid var(--ink);border-radius:8px;background:var(--white);padding:6px;font-size:16px}
+.shutter{width:76px;height:76px;min-height:0;border-radius:50%;padding:0;flex:none;border:5px solid var(--ink);background:var(--red)}
+.wide{width:100%;min-height:64px;font-size:22px}
+#cover{position:fixed;inset:0;background:var(--go);color:#fff;display:grid;place-content:center;justify-items:center;text-align:center;gap:24px;padding:24px;z-index:5}
+#cover h2{font-size:40px}
+#cover button{border-color:#fff}
+#result{max-width:1000px;margin:auto;padding:20px 16px 40px}
+#big{display:block;max-width:100%;max-height:62dvh;margin:14px auto;background:#111}
+#thumbs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:14px}
+#thumbs button{padding:0;min-height:0;border:4px solid transparent;border-radius:4px;overflow:hidden}
+#thumbs button[aria-pressed=true]{border-color:var(--red)}
+#thumbs img{display:block;width:100%}
+#thumbs button{position:relative}
+#thumbs button.saved::after{content:"✓";position:absolute;right:3px;bottom:3px;width:24px;height:24px;border-radius:50%;background:var(--go);color:#fff;font-size:16px;line-height:24px}
+.land #cam{flex-direction:row}
+.land #stage{aspect-ratio:4/3;width:min(calc(100vw - 250px),calc(100dvh*4/3))}
+.land #panel{flex:1;width:auto}
+.land .line{flex-wrap:wrap}
+@media(max-width:680px){#start{grid-template-columns:1fr;gap:18px;align-content:center}#start svg{max-height:36vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section id="start">
+  <svg viewBox="0 0 400 400" role="img" aria-label="手機畫面上疊著人物輪廓，兩個人站在山前"><g transform="rotate(-6 200 200)"><rect x="78" y="14" width="244" height="372" rx="28" fill="#1d1a12"/><rect x="92" y="38" width="216" height="288" fill="#7cc7e8"/><circle cx="256" cy="86" r="24" fill="#fffdf5"/><path d="M92 220l68-88 48 58 34-38 66 76v98H92z" fill="#2c6e8f"/><path d="M160 132l-21 27 20-5 14 9 7-7z" fill="#fffdf5"/><path d="M92 250q108-34 216 4v72H92z" fill="#4f9b58"/><g fill="#d92b1c"><circle cx="182" cy="211" r="14"/><path d="M162 310l3-65q17-22 34 0l3 65z"/></g><g fill="#fffdf5"><circle cx="223" cy="219" r="13"/><path d="M204 310l3-58q16-20 32 0l3 58z"/></g><path d="M145 318V212q57-52 113 0v106z" fill="none" stroke="#19d879" stroke-width="5" stroke-dasharray="11 8"/><path d="M104 70V50h20M276 50h20v20M104 294v20h20M276 314h20v-20" fill="none" stroke="#fff" stroke-width="4"/><circle cx="200" cy="356" r="18" fill="#d92b1c" stroke="#fffdf5" stroke-width="4"/></g></svg>
+  <div>
+    <h1>照這樣拍</h1>
+    <p>你決定構圖，路人只要對準，相機會自動拍。</p>
+    <ol><li>拍下想要的背景</li><li>標出你們要站的位置</li><li>把手機交給對方</li></ol>
+    <p id="err" role="alert" hidden></p>
+    <div class="btns"><button class="main" id="open">開啟相機</button><button id="demo">先看示範</button></div>
+    <p class="small" id="note">請用 Chrome 或 Safari 開啟。照片只暫存在這個頁面，不會上傳；離開前請先儲存。</p>
+  </div>
+</section>
+
+<section id="cam" hidden>
+  <div id="stage">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="fake" width="960" height="1280" hidden></canvas>
+    <img id="ghost" alt="" hidden>
+    <div id="people"></div>
+    <div id="edge"></div>
+    <div id="hint" role="status"></div>
+    <svg id="arrow" viewBox="0 0 100 100" hidden><path d="M8 38h44V14l42 36-42 36V62H8z" fill="#fff" stroke="#1d1a12" stroke-width="4"/></svg>
+    <div id="num" hidden></div><div id="flash"></div>
+  </div>
+  <div id="panel">
+    <div id="pFrame"><div class="line"><button id="quit">離開</button><button class="shutter" id="take" aria-label="拍下構圖"></button><p class="small">先不要<br>站進去</p></div></div>
+    <div id="pPlace" hidden>
+      <div class="line"><label>大小<input type="range" id="size" min="20" max="95" value="58"></label></div>
+      <div class="line" style="margin:8px 0"><select id="crowd" aria-label="人數"><option value="1">1 人</option><option value="2" selected>2 人</option><option value="3">3 人</option></select><select id="lang" aria-label="給對方看的語言"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option></select></div>
+      <div class="line"><button id="again">重拍構圖</button><button class="main" id="hand" style="flex:1">交給對方</button></div>
+    </div>
+    <div id="pReady" hidden><button class="main wide" id="go"></button><div class="line" style="margin-top:10px"><button id="rePlace" style="flex:1">調整人形</button><button id="reFrame" style="flex:1">重拍構圖</button></div></div>
+    <div id="pShoot" hidden><div class="line"><button id="back" style="width:84px;padding:8px">返回</button><button class="shutter" id="manual"></button><span style="width:84px"></span></div></div>
+  </div>
+</section>
+
+<div id="cover" hidden><h2 id="thanks"></h2><button id="see">看照片</button></div>
+
+<section id="result" hidden>
+  <h2>挑一張喜歡的</h2>
+  <p id="stat" style="margin-top:6px"></p>
+  <img id="big" alt="選取的照片">
+  <div id="thumbs"></div>
+  <div class="btns"><button class="main" id="save">儲存這張</button><button id="saveAll" hidden>全部儲存</button><button id="view" hidden>在相簿開啟</button><button id="retry">同構圖再拍</button><button id="fresh">重新構圖</button></div>
+  <p id="saveMsg" class="small" role="status" style="margin-top:12px">也可以長按照片儲存。</p>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const T={
+ zh:{ready:'把畫面對準淡淡的影像',go:'他們站好了，開始',aim:'對準淡淡的影像',left:'手機往左',right:'手機往右',up:'手機往上',down:'手機往下',near:'往前一步',far:'往後一步',hold:'很好，別動',turn:'把手機轉回來',thanks:'拍好了，謝謝！請把手機還給他們',shot:'直接拍照'},
+ en:{ready:'Match the faint picture',go:'They are ready. Start',aim:'Match the faint picture',left:'Move left',right:'Move right',up:'Tilt up',down:'Tilt down',near:'Step closer',far:'Step back',hold:'Great, hold still',turn:'Turn the phone back',thanks:'Done, thank you! Please hand the phone back',shot:'Take photo now'},
+ ja:{ready:'薄い画像に合わせてください',go:'準備OK、スタート',aim:'薄い画像に合わせてください',left:'左へ',right:'右へ',up:'上へ',down:'下へ',near:'一歩前へ',far:'一歩後ろへ',hold:'そのまま動かないで',turn:'スマホの向きを戻してください',thanks:'撮れました。ありがとう！スマホを返してください',shot:'今すぐ撮影'},
+ ko:{ready:'흐린 화면에 맞춰 주세요',go:'준비됐어요, 시작',aim:'흐린 화면에 맞춰 주세요',left:'왼쪽으로',right:'오른쪽으로',up:'위로',down:'아래로',near:'한 걸음 앞으로',far:'한 걸음 뒤로',hold:'좋아요, 그대로',turn:'휴대폰을 원래대로 돌려 주세요',thanks:'다 찍었어요. 감사합니다! 휴대폰을 돌려주세요',shot:'바로 촬영'}
+};
+const app=window.AndroidApp||null; /* 只有 Android APP 版才有，由 MainActivity.java 提供 */
+const pwa=!!document.querySelector('link[rel=manifest]'); /* 只有 pwa/build.ps1 產生的主畫面版才有 */
+const ANG={right:0,down:90,left:180,up:270};
+let mode='start',demo=false,stream=null,land=false,ref=null,refUrl='',who={x:.5,y:.94,h:.58},shots=[],pick=0;
+let timer=0,began=0,okSince=0,badSince=0,lastHint='',busy=false,demoStart=0,raf=0,downloads=null;
+const tr=()=>T[$('lang').value];
+
+/* ---------- 畫面來源 ---------- */
+const source=()=>demo?$('fake'):$('video');
+function crop(){
+  const s=source(),w=s.videoWidth||s.width,h=s.videoHeight||s.height,r=land?4/3:3/4;
+  if(!w||!h)return null;
+  const cw=Math.min(w,h*r),ch=cw/r;return[s,(w-cw)/2,(h-ch)/2,cw,ch];
+}
+function grab(){
+  const c=crop();if(!c)return null;
+  const k=document.createElement('canvas');k.width=Math.round(c[3]);k.height=Math.round(c[4]);
+  k.getContext('2d').drawImage(...c,0,0,k.width,k.height);return k;
+}
+function drawDemo(){
+  if(!demo)return;
+  const k=$('fake'),g=k.getContext('2d'),W=k.width,H=k.height;
+  let ox=0,oy=0,z=1;
+  if(mode==='shoot'){const t=Math.max(0,1-(performance.now()-demoStart)/5000);ox=-190*t;oy=90*t}
+  g.setTransform(z,0,0,z,ox,oy);
+  g.fillStyle='#8ccbe6';g.fillRect(-400,-400,W+800,H+800);
+  g.fillStyle='#fff4cf';g.beginPath();g.arc(W*.76,H*.17,62,0,7);g.fill();
+  const poly=(c,p)=>{g.fillStyle=c;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x*W,y*H):g.moveTo(x*W,y*H));g.fill()};
+  poly('#2c6e8f',[[-.4,.6],[.2,.25],[.42,.46],[.62,.33],[1.4,.62]]);poly('#eef6f8',[[.2,.25],[.12,.297],[.2,.31],[.26,.32]]);
+  poly('#4f9b58',[[-.4,.6],[1.4,.57],[1.4,1.5],[-.4,1.5]]);poly('#d8c08a',[[.44,.59],[.53,.59],[.95,1.4],[.05,1.4]]);
+  poly('#8c3b2b',[[.7,.48],[.84,.4],[.98,.48]]);g.fillStyle='#f4e6cc';g.fillRect(W*.73,H*.48,W*.22,H*.12);g.fillStyle='#4b3328';g.fillRect(W*.81,H*.52,W*.06,H*.08);
+  g.fillStyle='#255d3a';for(const x of[-.12,.06,.17,1.08]){g.beginPath();g.arc(x*W,H*.57,62,0,7);g.fill()}
+  if(mode==='shoot'||mode==='ready'){
+    spots().forEach((p,i)=>{const h=who.h*H,x=p*W,y=who.y*H;g.fillStyle=['#d92b1c','#f7f2e5','#394a9a'][i];g.beginPath();g.arc(x,y-h*.9,h*.085,0,7);g.fill();g.beginPath();g.ellipse(x,y-h*.4,h*.13,h*.4,0,0,7);g.fill()});
+  }
+  raf=requestAnimationFrame(drawDemo);
+}
+function stopCam(){if(stream){stream.getTracks().forEach(t=>{t.onended=null;t.stop()});stream=null}$('video').srcObject=null;cancelAnimationFrame(raf)}
+async function startCam(){
+  $('video').hidden=demo;$('fake').hidden=!demo;
+  if(demo){cancelAnimationFrame(raf);drawDemo();return true}
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw{name:'Unsupported'};
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}}});
+    stream.getVideoTracks()[0].onended=()=>{fail('相機中斷了，請再開啟一次。')};
+    $('video').srcObject=stream;await $('video').play();return true;
+  }catch(e){
+    stopCam();
+    fail(pwa&&e.name==='NotAllowedError'?'相機沒有開啟。請再按一次「開啟相機」並選擇允許。如果沒有出現詢問，請完全關閉後重新開啟，或到手機設定檢查瀏覽器的相機權限。':app&&e.name==='NotAllowedError'?'沒有相機權限。請到手機的「設定 > 應用程式 > 照這樣拍 > 權限」允許相機，再開啟一次。':e.name==='NotFoundError'?'這台裝置找不到相機，可以先看示範。':e.name==='NotReadableError'?'相機正被其他程式使用，請關閉後再試。':e.name==='NotAllowedError'?'相機沒有開啟。剛按過「允許」的話，請再按一次「開啟相機」。如果你在 Claude App 裡，請改用 Chrome 或 Safari 開啟這個連結。':'這個瀏覽器無法使用相機，請改用 Chrome 或 Safari。');
+    return false;
+  }
+}
+function fail(t){stopCam();clearInterval(timer);show('start');$('err').textContent=t;$('err').hidden=false}
+
+/* ---------- 對準判斷：比較去除亮度差異後的小圖 ---------- */
+const mid=document.createElement('canvas'),tiny=document.createElement('canvas');
+function box(a,W,H,r){
+  const I=new Float64Array((W+1)*(H+1)),o=new Float32Array(W*H);
+  for(let y=0;y<H;y++){let s=0;for(let x=0;x<W;x++){s+=a[y*W+x];I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+s}}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const a0=Math.max(0,x-r),b=Math.min(W,x+r+1),c=Math.max(0,y-r),d=Math.min(H,y+r+1);o[y*W+x]=(I[d*(W+1)+b]-I[c*(W+1)+b]-I[d*(W+1)+a0]+I[c*(W+1)+a0])/((b-a0)*(d-c))}
+  return o;
+}
+function feature(){
+  const c=crop();if(!c)return null;
+  const W=land?64:48,H=land?48:64;
+  mid.width=W*4;mid.height=H*4;mid.getContext('2d').drawImage(...c,0,0,W*4,H*4);
+  tiny.width=W;tiny.height=H;const g=tiny.getContext('2d',{willReadFrequently:true});g.drawImage(mid,0,0,W,H);
+  const d=g.getImageData(0,0,W,H).data,a=new Float32Array(W*H);
+  for(let i=0;i<a.length;i++)a[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];
+  const s=box(a,W,H,1),l=box(a,W,H,7);for(let i=0;i<a.length;i++)a[i]=s[i]-l[i];
+  return{W,H,a};
+}
+function spots(){const n=+$('crowd').value,gap=who.h*(land?.27:.48);return Array.from({length:n},(_,i)=>who.x+(i-(n-1)/2)*gap)}
+function points(f){
+  const p=[],half=who.h*(land?.17:.3),s=spots();
+  for(let y=0;y<f.H;y+=2)for(let x=0;x<f.W;x+=2){
+    const u=x/f.W,v=y/f.H;
+    if(v>who.y-who.h-.04&&v<who.y+.03&&s.some(q=>Math.abs(u-q)<half))continue;
+    p.push([x,y,f.a[y*f.W+x]]);
+  }
+  return p;
+}
+function score(f,p,s,dx,dy){
+  let n=0,A=0,B=0,AA=0,BB=0,AB=0;const cx=f.W/2,cy=f.H/2;
+  for(const[x,y,a]of p){
+    const u=Math.round(cx+(x-cx)*s+dx),v=Math.round(cy+(y-cy)*s+dy);
+    if(u<0||v<0||u>=f.W||v>=f.H)continue;
+    const b=f.a[v*f.W+u];n++;A+=a;B+=b;AA+=a*a;BB+=b*b;AB+=a*b;
+  }
+  if(n<p.length*.45||n<40)return -1;
+  const va=AA-A*A/n,vb=BB-B*B/n;return va/n<2||vb/n<2?-1:(AB-A*B/n)/Math.sqrt(va*vb);
+}
+function match(f){
+  let best={c:-1,s:1,dx:0,dy:0};
+  const test=(s,dx,dy)=>{const c=score(f,ref.pts,s,dx,dy)-(s===1?0:.03);if(c>best.c)best={c,s,dx,dy}};
+  for(const s of[1,.9,1.11,.8,1.25])for(let dy=-16;dy<=16;dy+=2)for(let dx=-16;dx<=16;dx+=2)test(s,dx,dy);
+  const b={...best};for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)test(b.s,b.dx+x,b.dy+y);
+  return best;
+}
+function advise(m){
+  if(m.c<.42)return'aim';
+  if(m.s!==1)return m.s>1?'far':'near';
+  if(Math.abs(m.dx)<=2&&Math.abs(m.dy)<=2)return'hold';
+  return Math.abs(m.dx)>=Math.abs(m.dy)?(m.dx>0?'right':'left'):(m.dy>0?'down':'up');
+}
+
+/* ---------- 畫面 ---------- */
+function show(m){
+  mode=m;
+  $('start').hidden=m!=='start';$('cam').hidden=!['frame','place','ready','shoot'].includes(m);$('result').hidden=m!=='result';$('cover').hidden=m!=='cover';
+  for(const[k,v]of[['pFrame','frame'],['pPlace','place'],['pReady','ready'],['pShoot','shoot']])$(k).hidden=m!==v;
+  $('ghost').hidden=m==='frame'||!ref;$('ghost').style.opacity=m==='place'?1:'';
+  $('stage').classList.remove('ok');$('arrow').setAttribute('hidden','');$('num').hidden=true;
+  $('people').hidden=m==='frame';people();
+  $('hint').lang=$('lang').value;
+  $('hint').textContent={frame:'拍下你想要的背景',place:'拖曳人形到要站的位置',ready:tr().ready,shoot:tr().aim}[m]||'';
+  $('go').textContent=tr().go;$('manual').setAttribute('aria-label',tr().shot);
+  scrollTo(0,0);
+}
+function orient(){return innerWidth>innerHeight}
+function setLand(v){land=v;document.body.classList.toggle('land',v)}
+function people(){
+  $('people').replaceChildren(...spots().map(x=>{
+    const d=document.createElement('div');d.className='person';
+    d.style.cssText=`left:${x*100}%;top:${who.y*100}%;height:${who.h*$('stage').clientHeight}px;width:${who.h*$('stage').clientHeight*.36}px`;
+    d.innerHTML='<svg viewBox="0 0 90 250"><path d="M45 4a20 20 0 0 1 11 37q26 6 27 34l3 65-13 3-7-51-3 154H49l-4-92-4 92H27l-3-154-7 51-13-3 3-65q1-28 27-34A20 20 0 0 1 45 4z" fill="#ffffff44" stroke="#1d1a12" stroke-width="7"/><path d="M45 4a20 20 0 0 1 11 37q26 6 27 34l3 65-13 3-7-51-3 154H49l-4-92-4 92H27l-3-154-7 51-13-3 3-65q1-28 27-34A20 20 0 0 1 45 4z" fill="none" stroke="#fff" stroke-width="3.5"/></svg>';
+    return d;
+  }));
+}
+async function begin(isDemo){
+  demo=isDemo;$('err').hidden=true;$('open').disabled=$('demo').disabled=true;
+  const ok=await startCam();$('open').disabled=$('demo').disabled=false;
+  if(!ok)return;
+  ref=null;setLand(orient());show('frame');
+}
+function capture(){
+  const k=grab(),f=feature();if(!k||!f)return;
+  ref={f,pts:null};$('ghost').src=refUrl=k.toDataURL('image/jpeg',.8);show('place');
+}
+function shoot(){
+  ref.pts=points(ref.f);began=demoStart=performance.now();okSince=badSince=0;lastHint='';busy=false;show('shoot');
+  clearInterval(timer);timer=setInterval(tick,130);
+}
+function tick(){
+  if(mode!=='shoot'||busy)return;
+  const now=performance.now();let h;
+  if(orient()!==land&&!demo)h='turn';else{const f=feature();h=f?advise(match(f)):'aim'}
+  if(h==='hold'){badSince=0;okSince=okSince||now}
+  else if(okSince){badSince=badSince||now;if(now-badSince<450)h='hold';else okSince=0}
+  if(h===lastHint||h==='hold'||!lastHint){
+    $('hint').textContent=tr()[h];$('stage').classList.toggle('ok',h==='hold');
+    if(h in ANG){$('arrow').removeAttribute('hidden');$('arrow').style.transform=`rotate(${ANG[h]}deg)`}else $('arrow').setAttribute('hidden','');
+  }
+  lastHint=h;
+  const held=okSince?now-okSince:0;
+  $('num').hidden=held<400;$('num').textContent=Math.max(1,3-Math.floor((held-400)/700));
+  if(held>2500)burst(true);
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function burst(auto){
+  if(busy||mode!=='shoot')return;
+  busy=true;clearInterval(timer);const secs=(performance.now()-began)/1000,frames=[];
+  $('num').hidden=true;$('arrow').setAttribute('hidden','');
+  for(let i=0;i<5;i++){
+    const k=grab();if(k)frames.push(k);
+    $('flash').style.opacity=.7;await wait(70);$('flash').style.opacity=0;await wait(200);
+    if(mode!=='shoot'){busy=false;return}
+  }
+  navigator.vibrate?.(120);
+  $('thanks').lang=$('lang').value;$('thanks').textContent=tr().thanks;show('cover');stopCam();
+  shots.forEach(s=>URL.revokeObjectURL(s.url));shots=[];
+  for(const k of frames){const blob=await new Promise(r=>k.toBlob(r,'image/jpeg',.93));if(blob)shots.push({blob,url:URL.createObjectURL(blob),sharp:sharp(k)});k.width=k.height=0}
+  pick=shots.reduce((b,s,i)=>s.sharp>shots[b].sharp?i:b,0);
+  $('stat').textContent=`對方花了 ${secs.toFixed(1)} 秒，${auto?'對準後自動拍攝':'手動按下快門'}。已先選出最清楚的一張。`;
+  busy=false;
+}
+function sharp(k){
+  const c=document.createElement('canvas');c.width=k.width>>2;c.height=k.height>>2;const g=c.getContext('2d');g.drawImage(k,0,0,c.width,c.height);
+  const d=g.getImageData(0,0,c.width,c.height).data,W=c.width;let s=0,n=0;
+  for(let y=1;y<c.height-1;y+=2)for(let x=1;x<W-1;x+=2){const i=(y*W+x)*4+1,l=4*d[i]-d[i-4]-d[i+4]-d[i-W*4]-d[i+W*4];s+=l*l;n++}
+  return s/n;
+}
+function results(){
+  if(!shots.length)return;
+  show('result');$('saveMsg').textContent=app?'':pwa?'按下後在選單選「儲存影像」，也可以長按照片儲存。':'也可以長按照片儲存。';if(app)savedState();if(pwa)$('saveAll').hidden=false;$('big').src=shots[pick].url;
+  $('thumbs').replaceChildren(...shots.map((s,i)=>{const b=document.createElement('button'),m=document.createElement('img');m.src=s.url;m.alt='第 '+(i+1)+' 張';b.setAttribute('aria-pressed',i===pick);if(s.saved){b.className='saved';m.alt+='，已儲存'}b.onclick=()=>{pick=i;results()};b.append(m);return b}));
+}
+
+/* ---------- 操作 ---------- */
+$('open').onclick=()=>begin(false);$('demo').onclick=()=>begin(true);
+$('quit').onclick=()=>{stopCam();show('start')};
+$('take').onclick=capture;$('rePlace').onclick=()=>show('place');$('again').onclick=$('reFrame').onclick=()=>{ref=null;setLand(orient());show('frame')};
+$('size').oninput=e=>{who.h=e.target.value/100;people()};$('crowd').onchange=people;
+$('hand').onclick=()=>show('ready');$('go').onclick=shoot;
+$('back').onclick=()=>{clearInterval(timer);busy=false;show('ready')};
+$('manual').onclick=()=>burst(false);$('see').onclick=results;
+$('retry').onclick=async()=>{if(await startCam())show('ready')};
+$('fresh').onclick=()=>begin(demo);
+let drag=null;
+$('stage').onpointerdown=e=>{if(mode!=='place')return;drag={x:e.clientX,y:e.clientY,a:who.x,b:who.y};$('stage').setPointerCapture(e.pointerId)};
+$('stage').onpointermove=e=>{if(!drag)return;const r=$('stage').getBoundingClientRect();who.x=Math.min(.95,Math.max(.05,drag.a+(e.clientX-drag.x)/r.width));who.y=Math.min(1.1,Math.max(.25,drag.b+(e.clientY-drag.y)/r.height));people()};
+$('stage').onpointerup=$('stage').onpointercancel=()=>drag=null;
+addEventListener('resize',()=>{if(mode==='frame')setLand(orient());people()});
+addEventListener('pagehide',stopCam);
+window.claude?.use?.('downloads').then(d=>downloads=d).catch(()=>{});
+/* ---------- Android APP 版與主畫面版 ---------- */
+let suspended=false,leaving=false;
+if(app)$('note').textContent='離線版：這個 APP 沒有網路權限。按下儲存後，照片才會存進手機相簿；離開前請先儲存。';
+if(pwa){
+  const installed=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  const say=t=>$('note').textContent=(installed?'':'安裝到 iPhone：用 Safari 按「分享」，再選「加入主畫面」。')+t+'照片只在手機上處理，不會上傳；離開前請先儲存。';
+  say('');
+  navigator.serviceWorker?.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>say('已可離線使用。')).catch(()=>say('離線功能沒有啟用，請連網後重新開啟。'));
+}
+if(app||pwa){
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){if(stream){suspended=true;clearInterval(timer);stopCam()}}
+    else if(suspended){
+      suspended=false;
+      if(mode==='shoot'){busy=false;show('ready')}
+      if(['frame','place','ready'].includes(mode))startCam();
+    }
+  });
+}
+/* 手機的返回鍵或返回手勢。回傳 false 代表已經在首頁，可以離開 APP */
+function appBack(){
+  if(mode==='start')return false;
+  if(mode==='frame')$('quit').click();
+  else if(mode==='place')$('again').click();
+  else if(mode==='ready')$('rePlace').click();
+  else if(mode==='shoot')$('back').click();
+  else if(mode==='result'){
+    if(leaving){leaving=false;show('start')}
+    else{leaving=true;$('saveMsg').textContent='沒儲存的照片會消失。再返回一次就會回到首頁。';$('saveMsg').scrollIntoView();setTimeout(()=>leaving=false,4000)}
+  }
+  return true;
+}
+const base64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(b)});
+/* 存進 Android 共用媒體庫，各品牌的相簿 APP 都讀得到。s.saved 記住位置，避免重複儲存 */
+async function saveToGallery(list){
+  $('save').disabled=$('saveAll').disabled=true;let failed=0;
+  for(const s of list){
+    if(s.saved)continue;
+    try{s.saved=app.save('照這樣拍-'+Date.now()+'.jpg',await base64(s.blob))}catch{}
+    if(!s.saved)failed++;
+  }
+  results();
+  if(failed)$('saveMsg').textContent=`有 ${failed} 張沒有存成功，請確認手機空間後再試一次。`;
+}
+function savedState(){
+  const s=shots[pick],n=shots.filter(x=>x.saved).length;
+  $('save').disabled=!!s.saved;$('save').textContent=s.saved?'這張已儲存':'儲存這張';
+  $('saveAll').hidden=false;$('saveAll').disabled=n===shots.length;$('view').hidden=!s.saved;
+  $('saveMsg').textContent=n?`已有 ${n} 張存進手機相簿的「照這樣拍」。`:'';
+}
+/* 網頁不能直接寫入 iPhone 相簿，要由使用者在分享選單選「儲存影像」 */
+async function shareShots(list){
+  const files=list.map((s,i)=>new File([s.blob],`shoot-like-this-${Date.now()}-${i+1}.jpg`,{type:'image/jpeg'}));
+  if(!navigator.canShare?.({files}))return false;
+  try{await navigator.share({files});$('saveMsg').textContent='如果剛才選了「儲存影像」，照片已在相簿裡。'}
+  catch(e){$('saveMsg').textContent=e.name==='AbortError'?'還沒有儲存。':'沒有開啟分享選單，請長按上方照片儲存。'}
+  return true;
+}
+$('saveAll').onclick=async()=>{
+  if(app)return saveToGallery(shots);
+  if(!await shareShots(shots))$('saveMsg').textContent='這裡無法一次儲存全部，請逐張儲存。';
+};
+$('view').onclick=()=>{if(!app.open(shots[pick].saved))$('saveMsg').textContent='找不到可以開啟照片的相簿 APP。'};
+$('save').onclick=async()=>{
+  if(app)return saveToGallery([shots[pick]]);
+  if(pwa&&await shareShots([shots[pick]]))return;
+  const s=shots[pick],name='照這樣拍-'+Date.now()+'.jpg';
+  try{
+    if(downloads)await downloads.save({filename:name,data:s.blob});
+    else if(window.claude){$('saveMsg').textContent='這裡無法直接存檔，請長按上方照片儲存。';return}
+    else{const a=document.createElement('a');a.href=s.url;a.download=name;a.click()}
+    $('saveMsg').textContent='已送出儲存，請到下載項目或相簿查看。';
+  }catch{$('saveMsg').textContent='沒有存成功，請長按上方照片儲存。'}
+};
+</script>
+</body>
+</html>
